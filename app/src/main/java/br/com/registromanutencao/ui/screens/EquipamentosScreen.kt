@@ -23,7 +23,13 @@ import br.com.registromanutencao.data.local.entity.EquipamentoEntity
 fun EquipamentosScreen(
     equipamentos: List<EquipamentoEntity>,
     onNovoEquipamento: () -> Unit,
-    onEditarEquipamento: (Long) -> Unit
+    onEditarEquipamento: (Long) -> Unit,
+    mensagemApi: String,
+    testandoApi: Boolean,
+    onTestarApi: () -> Unit,
+    sincronizando: Boolean,
+    mensagemSync: String,
+    onSincronizar: () -> Unit
 ) {
 
     Column(
@@ -38,6 +44,58 @@ fun EquipamentosScreen(
         ) {
             Text("Cadastrar equipamento")
         }
+
+        Button(
+            onClick = onTestarApi,
+            enabled = !testandoApi,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Text(
+                if (testandoApi)
+                    "Testando conexão..."
+                else
+                    "Testar conexão com API"
+            )
+        }
+
+        Text(
+            text = mensagemApi,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 16.dp,
+                    vertical = 8.dp
+                ),
+            style = MaterialTheme.typography.bodyMedium
+        )
+
+        Button(
+            onClick = onSincronizar,
+            enabled = !sincronizando,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Text(
+                if (sincronizando)
+                    "Sincronizando..."
+                else
+                    "Sincronizar agora"
+            )
+        }
+
+        Text(
+            text = mensagemSync,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 16.dp,
+                    vertical = 8.dp
+                ),
+            style = MaterialTheme.typography.bodyMedium
+        )
 
         if (equipamentos.isEmpty()) {
 

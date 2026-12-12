@@ -14,7 +14,7 @@ import br.com.registromanutencao.data.local.entity.ManutencaoEntity
         EquipamentoEntity::class,
         ManutencaoEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

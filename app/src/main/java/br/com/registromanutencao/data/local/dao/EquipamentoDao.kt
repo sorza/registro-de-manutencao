@@ -39,4 +39,49 @@ interface EquipamentoDao {
 
     @Query("SELECT * FROM equipamentos ORDER BY nome")
     fun listarTodos(): Flow<List<EquipamentoEntity>>
+
+    @Query(
+        """
+    SELECT * FROM equipamentos
+    WHERE syncStatus = 'PENDENTE'
+    ORDER BY id ASC
+    """
+    )
+    suspend fun listarPendentes(): List<EquipamentoEntity>
+
+    @Query(
+        """
+    UPDATE equipamentos
+    SET syncStatus = 'SINCRONIZADO',
+        ultimaSincronizacao = :dataSincronizacao
+    WHERE id = :id
+      AND syncId = :syncId
+      AND syncStatus = 'PENDENTE'
+      AND nome = :nome
+      AND patrimonio = :patrimonio
+      AND localizacao = :localizacao
+      AND observacoes = :observacoes
+    """
+    )
+    suspend fun marcarSincronizado(
+        id: Long,
+        syncId: String,
+        nome: String,
+        patrimonio: String,
+        localizacao: String,
+        observacoes: String,
+        dataSincronizacao: Long
+    ): Int
+
+    @Query(
+        """
+    SELECT * FROM equipamentos
+    WHERE id = :id
+    LIMIT 1
+    """
+    )
+    suspend fun buscarPorId(
+        id: Long
+    ): EquipamentoEntity?
+
 }

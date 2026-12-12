@@ -66,7 +66,9 @@ class ManutencaoRepository(
 
         val manutencaoAtualizada = manutencao.copy(
             status = novoStatus.name,
-            atualizadoEm = System.currentTimeMillis()
+            atualizadoEm = System.currentTimeMillis(),
+            syncStatus = "PENDENTE",
+            ultimaSincronizacao = null
         )
 
         return manutencaoDao.atualizar(
@@ -101,7 +103,9 @@ class ManutencaoRepository(
 
         val manutencaoAtualizada = manutencao.copy(
             prioridade = novaPrioridade.name,
-            atualizadoEm = System.currentTimeMillis()
+            atualizadoEm = System.currentTimeMillis(),
+            syncStatus = "PENDENTE",
+            ultimaSincronizacao = null
         )
 
         return manutencaoDao.atualizar(

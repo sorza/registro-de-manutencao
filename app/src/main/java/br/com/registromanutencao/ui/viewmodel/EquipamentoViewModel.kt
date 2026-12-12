@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import br.com.registromanutencao.data.sync.SyncScheduler
 
 class EquipamentoViewModel(
     application: Application
@@ -41,16 +42,24 @@ class EquipamentoViewModel(
         onErro: (String) -> Unit
     ) {
         viewModelScope.launch {
+            repository.inserirEquipamento(
+                nome = nome,
+                patrimonio = patrimonio,
+                localizacao = localizacao,
+                observacoes = observacoes
+            )
+            // O cadastro já está salvo no Room.
+            onSucesso()
+
+            // Agenda a sincronização sem bloquear o cadastro.
             try {
-                repository.inserirEquipamento(
-                    nome = nome,
-                    patrimonio = patrimonio,
-                    localizacao = localizacao,
-                    observacoes = observacoes
-                )
-                onSucesso()
+                SyncScheduler.agendar(getApplication())
             } catch (e: Exception) {
-                onErro(e.message ?: "Não foi possível salvar o equipamento.")
+                android.util.Log.e(
+                    "SYNC",
+                    "Não foi possível agendar a sincronização.",
+                    e
+                )
             }
         }
     }

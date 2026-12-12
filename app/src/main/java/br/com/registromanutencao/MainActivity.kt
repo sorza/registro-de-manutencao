@@ -17,14 +17,22 @@ import br.com.registromanutencao.ui.navigation.AppNavigation
 import br.com.registromanutencao.ui.screens.ListaManutencaoScreen
 import br.com.registromanutencao.ui.theme.RegistroDeManutençãoTheme
 import br.com.registromanutencao.ui.viewmodel.ListaManutencaoViewModel
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-
             RegistroDeManutençãoTheme {
+                permissaoApi()
                 AppNavigation()
             }
         }
@@ -44,5 +52,38 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 fun GreetingPreview() {
     RegistroDeManutençãoTheme {
         Greeting("Android")
+    }
+}
+
+@Composable
+fun permissaoApi()
+{
+    val context = LocalContext.current
+
+    val permissaoRedeLocal = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { concedida ->
+            android.util.Log.d(
+                "PERMISSAO_REDE",
+                "Permissão concedida: $concedida"
+            )
+        }
+    )
+
+    LaunchedEffect(Unit) {
+
+        if (Build.VERSION.SDK_INT >= 37) {
+
+            val concedida = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_LOCAL_NETWORK
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (!concedida) {
+                permissaoRedeLocal.launch(
+                    Manifest.permission.ACCESS_LOCAL_NETWORK
+                )
+            }
+        }
     }
 }

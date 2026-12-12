@@ -4,6 +4,10 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.ColumnInfo
+
+
+import java.util.UUID
 
 @Entity(
     tableName = "manutencoes",
@@ -18,7 +22,8 @@ import androidx.room.PrimaryKey
     ],
 
     indices = [
-        Index(value = ["equipamentoId"])
+        Index(value = ["equipamentoId"]),
+        Index(value = ["syncId"], unique = true)
     ]
 )
 data class ManutencaoEntity(
@@ -38,5 +43,13 @@ data class ManutencaoEntity(
 
     val criadoEm: Long = System.currentTimeMillis(),
 
-    val atualizadoEm: Long = System.currentTimeMillis()
+    val atualizadoEm: Long = System.currentTimeMillis(),
+
+    @ColumnInfo(defaultValue = "''")
+    val syncId: String = UUID.randomUUID().toString(),
+
+    @ColumnInfo(defaultValue = "'PENDENTE'")
+    val syncStatus: String = "PENDENTE",
+
+    val ultimaSincronizacao: Long? = null
 )

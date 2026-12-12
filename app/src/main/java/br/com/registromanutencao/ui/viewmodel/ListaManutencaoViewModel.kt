@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import br.com.registromanutencao.domain.Prioridade
 import br.com.registromanutencao.domain.Manutencao
 import br.com.registromanutencao.domain.StatusManutencao
+import br.com.registromanutencao.data.sync.SyncScheduler
 
 class ListaManutencaoViewModel(
     application: Application
@@ -61,18 +62,25 @@ class ListaManutencaoViewModel(
         onErro: (String) -> Unit
     ) {
         viewModelScope.launch {
+            manutencaoRepository.cadastrarManutencao(
+                equipamentoId = equipamentoId,
+                defeito = defeito,
+                prioridade = prioridade,
+                status = status,
+                fotoUri = fotoUri
+            )
+
+            // Cadastro confirmado no Room.
+            onSucesso()
+
+            // Agenda uma tentativa de sincronização.
             try {
-                manutencaoRepository.cadastrarManutencao(
-                    equipamentoId = equipamentoId,
-                    defeito = defeito,
-                    prioridade = prioridade,
-                    status = status,
-                    fotoUri = fotoUri
-                )
-                onSucesso()
+                SyncScheduler.agendar(getApplication())
             } catch (e: Exception) {
-                onErro(
-                    e.message ?: "Não foi possível salvar a manutenção."
+                android.util.Log.e(
+                    "SYNC",
+                    "Não foi possível agendar a sincronização.",
+                    e
                 )
             }
         }
