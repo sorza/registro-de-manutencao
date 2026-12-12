@@ -88,8 +88,24 @@ class ManutencaoRepository(
             manutencao.copy(
                 status = novoStatus.name,
                 fotoUri = novaFotoUri,
-                atualizadoEm = System.currentTimeMillis()
+                atualizadoEm = System.currentTimeMillis(),
+                syncStatus = "PENDENTE",
+                ultimaSincronizacao = null
             )
+        ) > 0
+    }
+
+    suspend fun excluirManutencao(id: Long): Boolean {
+        val manutencao = manutencaoDao.buscarPorId(id)
+            ?: return false
+
+        if (manutencao.syncStatus == "EXCLUSAO_PENDENTE") {
+            return true
+        }
+
+        return manutencaoDao.marcarExclusaoPendente(
+            id = id,
+            atualizadoEm = System.currentTimeMillis()
         ) > 0
     }
 

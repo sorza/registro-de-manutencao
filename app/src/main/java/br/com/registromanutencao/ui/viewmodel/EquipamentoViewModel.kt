@@ -52,15 +52,7 @@ class EquipamentoViewModel(
             onSucesso()
 
             // Agenda a sincronização sem bloquear o cadastro.
-            try {
-                SyncScheduler.agendar(getApplication())
-            } catch (e: Exception) {
-                android.util.Log.e(
-                    "SYNC",
-                    "Não foi possível agendar a sincronização.",
-                    e
-                )
-            }
+            agendarSincronizacao()
         }
     }
 
@@ -83,6 +75,7 @@ class EquipamentoViewModel(
                     observacoes = observacoes
                 )
                 onSucesso()
+                agendarSincronizacao()
             } catch (e: Exception) {
                 onErro(e.message ?: "Não foi possível atualizar o equipamento.")
             }
@@ -98,9 +91,18 @@ class EquipamentoViewModel(
             try {
                 repository.excluirEquipamento(id)
                 onSucesso()
+                agendarSincronizacao()
             } catch (e: Exception) {
                 onErro(e.message ?: "Não foi possível excluir o equipamento.")
             }
+        }
+    }
+
+    private fun agendarSincronizacao() {
+        try {
+            SyncScheduler.agendar(getApplication())
+        } catch (e: Exception) {
+            android.util.Log.e("SYNC", "Não foi possível agendar a sincronização.", e)
         }
     }
 }

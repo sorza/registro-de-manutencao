@@ -25,16 +25,36 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import br.com.registromanutencao.data.sync.SyncScheduler
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            SyncScheduler.agendar(applicationContext)
+        } catch (e: Exception) {
+            android.util.Log.e("SYNC", "Não foi possível agendar a sincronização.", e)
+        }
         enableEdgeToEdge()
         setContent {
             RegistroDeManutençãoTheme {
                 permissaoApi()
                 AppNavigation()
             }
+        }
+
+    }
+
+    override fun onStart() {
+        super.onStart()
+        try {
+            SyncScheduler.agendarExclusoesPendentesAoAbrir(applicationContext)
+        } catch (e: Exception) {
+                android.util.Log.e(
+                    "SYNC",
+                    "Não foi possível agendar a sincronização imediata das exclusões.",
+                    e
+                )
         }
     }
 }

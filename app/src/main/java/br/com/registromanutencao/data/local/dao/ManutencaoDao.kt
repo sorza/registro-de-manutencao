@@ -20,6 +20,7 @@ interface ManutencaoDao {
     @Query(
         """
         SELECT * FROM manutencoes
+        WHERE syncStatus != 'EXCLUSAO_PENDENTE'
         ORDER BY criadoEm DESC
         """
     )
@@ -56,6 +57,7 @@ interface ManutencaoDao {
         """
     SELECT * FROM manutencoes
     WHERE syncStatus = 'PENDENTE'
+       OR syncStatus = 'EXCLUSAO_PENDENTE'
     ORDER BY criadoEm ASC, id ASC
     """
     )
@@ -63,23 +65,64 @@ interface ManutencaoDao {
 
     @Query(
         """
+        UPDATE manutencoes
+        SET syncStatus = 'EXCLUSAO_PENDENTE',
+            atualizadoEm = :atualizadoEm,
+            ultimaSincronizacao = NULL
+        WHERE id = :id
+        """
+    )
+    suspend fun marcarExclusaoPendente(
+        id: Long,
+        atualizadoEm: Long
+    ): Int
+
+    @Query(
+        """
+        DELETE FROM manutencoes
+        WHERE id = :id
+          AND syncId = :syncId
+          AND syncStatus = 'EXCLUSAO_PENDENTE'
+        """
+    )
+    suspend fun confirmarExclusao(
+        id: Long,
+        syncId: String
+    ): Int
+
+    @Query(
+        """
     UPDATE manutencoes
-    SET syncStatus = 'SINCRONIZADO',
-        ultimaSincronizacao = :dataSincronizacao
+    SET remoteId = :remoteId,
+        syncStatus = CASE
+            WHEN syncStatus = 'EXCLUSAO_PENDENTE' THEN 'EXCLUSAO_PENDENTE'
+            WHEN equipamentoId = :equipamentoId
+             AND defeito = :defeito
+             AND prioridade = :prioridade
+             AND status = :status
+             AND fotoUri IS :fotoUri
+             AND atualizadoEm = :atualizadoEm THEN 'SINCRONIZADO'
+            ELSE 'PENDENTE'
+        END,
+        ultimaSincronizacao = CASE
+            WHEN syncStatus = 'PENDENTE'
+             AND equipamentoId = :equipamentoId
+             AND defeito = :defeito
+             AND prioridade = :prioridade
+             AND status = :status
+             AND fotoUri IS :fotoUri
+             AND atualizadoEm = :atualizadoEm THEN :dataSincronizacao
+            ELSE NULL
+        END
     WHERE id = :id
       AND syncId = :syncId
-      AND syncStatus = 'PENDENTE'
-      AND equipamentoId = :equipamentoId
-      AND defeito = :defeito
-      AND prioridade = :prioridade
-      AND status = :status
-      AND fotoUri IS :fotoUri
-      AND atualizadoEm = :atualizadoEm
+      AND syncStatus IN ('PENDENTE', 'EXCLUSAO_PENDENTE')
     """
     )
     suspend fun marcarSincronizado(
         id: Long,
         syncId: String,
+        remoteId: Long,
         equipamentoId: Long,
         defeito: String,
         prioridade: String,

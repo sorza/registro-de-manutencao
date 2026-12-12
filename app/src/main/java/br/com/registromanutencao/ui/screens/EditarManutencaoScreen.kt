@@ -21,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ImageNotSupported
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -53,6 +55,11 @@ fun EditarManutencaoScreen(
         onSucesso: () -> Unit,
         onErro: (String) -> Unit
     ) -> Unit,
+    onExcluir: (
+        id: Long,
+        onSucesso: () -> Unit,
+        onErro: (String) -> Unit
+    ) -> Unit,
     onVoltar: () -> Unit
 ) {
     var status by rememberSaveable(manutencao?.id) {
@@ -63,6 +70,7 @@ fun EditarManutencaoScreen(
     }
     var salvando by rememberSaveable(manutencao?.id) { mutableStateOf(false) }
     var mensagemErro by rememberSaveable(manutencao?.id) { mutableStateOf<String?>(null) }
+    var confirmarExclusao by rememberSaveable(manutencao?.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val selecionarFoto = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -236,6 +244,50 @@ fun EditarManutencaoScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(if (salvando) "Salvando..." else "Salvar alterações")
+        }
+
+        OutlinedButton(
+            onClick = { confirmarExclusao = true },
+            enabled = !salvando,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Excluir manutenção")
+        }
+
+        if (confirmarExclusao) {
+            AlertDialog(
+                onDismissRequest = { confirmarExclusao = false },
+                title = { Text("Excluir manutenção?") },
+                text = { Text("Esta ação não pode ser desfeita.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            confirmarExclusao = false
+                            salvando = true
+                            mensagemErro = null
+                            onExcluir(
+                                manutencao.id,
+                                {
+                                    salvando = false
+                                    onVoltar()
+                                },
+                                { erro ->
+                                    salvando = false
+                                    mensagemErro = erro
+                                }
+                            )
+                        },
+                        enabled = !salvando
+                    ) {
+                        Text("Excluir")
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { confirmarExclusao = false }) {
+                        Text("Cancelar")
+                    }
+                }
+            )
         }
     }
 }

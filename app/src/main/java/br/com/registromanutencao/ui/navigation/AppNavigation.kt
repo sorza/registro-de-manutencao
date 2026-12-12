@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import br.com.registromanutencao.ui.screens.EquipamentoScreen
 import br.com.registromanutencao.ui.screens.EditarManutencaoScreen
 import br.com.registromanutencao.ui.viewmodel.EquipamentoViewModel
-import br.com.registromanutencao.ui.viewmodel.ApiTesteViewModel
-import br.com.registromanutencao.ui.viewmodel.SyncViewModel
 
 @Composable
 fun AppNavigation() {
@@ -40,26 +38,6 @@ fun AppNavigation() {
 
     val manutencoes by viewModel
         .manutencoes
-        .collectAsState()
-
-    val apiTesteViewModel: ApiTesteViewModel = viewModel()
-
-    val mensagemApi by apiTesteViewModel
-        .mensagem
-        .collectAsState()
-
-    val testandoApi by apiTesteViewModel
-        .testando
-        .collectAsState()
-
-    val syncViewModel: SyncViewModel = viewModel()
-
-    val sincronizando by syncViewModel
-        .sincronizando
-        .collectAsState()
-
-    val mensagemSync by syncViewModel
-        .mensagem
         .collectAsState()
 
     val navBackStackEntry =
@@ -137,6 +115,13 @@ fun AppNavigation() {
                             )
                         }
                     },
+                    onExcluir = { id, onSucesso, onErro ->
+                        viewModel.excluirManutencao(
+                            id = id,
+                            onSucesso = onSucesso,
+                            onErro = onErro
+                        )
+                    },
                     onVoltar = { navController.popBackStack() }
                 )
             }
@@ -180,21 +165,6 @@ fun AppNavigation() {
                         navController.navigate(
                             Screen.EditarEquipamento.criarRota(equipamentoId)
                         )
-                    },
-
-                    mensagemApi = mensagemApi,
-
-                    testandoApi = testandoApi,
-
-                    onTestarApi = {
-                        apiTesteViewModel.testarConexao()
-                    },
-                    sincronizando = sincronizando,
-
-                    mensagemSync = mensagemSync,
-
-                    onSincronizar = {
-                        syncViewModel.sincronizarAgora()
                     }
                 )
             }

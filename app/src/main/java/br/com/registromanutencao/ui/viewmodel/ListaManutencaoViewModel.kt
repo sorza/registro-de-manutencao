@@ -102,11 +102,48 @@ class ListaManutencaoViewModel(
                 )
                 if (atualizada) {
                     onSucesso()
+                    try {
+                        SyncScheduler.agendar(getApplication())
+                    } catch (e: Exception) {
+                        android.util.Log.e(
+                            "SYNC",
+                            "Não foi possível agendar a sincronização após editar.",
+                            e
+                        )
+                    }
                 } else {
                     onErro("Não foi possível encontrar a manutenção para atualizar.")
                 }
             } catch (e: Exception) {
                 onErro(e.message ?: "Não foi possível atualizar a manutenção.")
+            }
+        }
+    }
+
+    fun excluirManutencao(
+        id: Long,
+        onSucesso: () -> Unit,
+        onErro: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val excluida = manutencaoRepository.excluirManutencao(id)
+                if (excluida) {
+                    onSucesso()
+                    try {
+                        SyncScheduler.agendar(getApplication())
+                    } catch (e: Exception) {
+                        android.util.Log.e(
+                            "SYNC",
+                            "Não foi possível agendar a sincronização após excluir.",
+                            e
+                        )
+                    }
+                } else {
+                    onErro("Não foi possível encontrar a manutenção para excluir.")
+                }
+            } catch (e: Exception) {
+                onErro(e.message ?: "Não foi possível excluir a manutenção.")
             }
         }
     }

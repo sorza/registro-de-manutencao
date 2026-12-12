@@ -8,6 +8,10 @@ import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import br.com.registromanutencao.data.local.dao.ManutencaoDao
 import br.com.registromanutencao.data.remote.dto.ManutencaoSyncDto
+import br.com.registromanutencao.data.remote.dto.ManutencaoEdicaoDto
+import br.com.registromanutencao.data.remote.dto.PrioridadeDto
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class SyncResult(
     val sincronizados: Int,
@@ -21,6 +25,10 @@ class SyncManager(
     private val manutencaoDao: ManutencaoDao,
     private val api: RegistroManutencaoApi
 ) {
+
+    companion object {
+        private val sincronizacaoMutex = Mutex()
+    }
 
     suspend fun sincronizarEquipamentos(): SyncResult {
         var falhaTemporaria = false
@@ -39,9 +47,35 @@ class SyncManager(
         for (equipamento in equipamentos) {
 
             try {
+                if (equipamento.syncStatus == "EXCLUSAO_PENDENTE") {
+                    val remoteId = equipamento.remoteId
+                    if (remoteId == null) {
+                        sincronizados += equipamentoDao.confirmarExclusao(
+                            equipamento.id, equipamento.syncId
+                        )
+                        continue
+                    }
+
+                    val resposta = api.excluirEquipamento(remoteId)
+                    if (resposta.isSuccessful || resposta.code() == 404) {
+                        sincronizados += equipamentoDao.confirmarExclusao(
+                            equipamento.id, equipamento.syncId
+                        )
+                        continue
+                    }
+
+                    falhaTemporaria =
+                        resposta.code() == 408 ||
+                                resposta.code() == 429 ||
+                                resposta.code() in 500..599
+                    android.util.Log.e(
+                        "SYNC",
+                        "Falha ao excluir equipamento no servidor: HTTP ${resposta.code()}."
+                    )
+                    break
+                }
 
                 val dto = EquipamentoSyncDto(
-                    syncId = equipamento.syncId,
                     nome = equipamento.nome,
                     patrimonio = equipamento.patrimonio,
                     localizacao = equipamento.localizacao,
@@ -49,7 +83,8 @@ class SyncManager(
                 )
 
                 val resposta =
-                    api.sincronizarEquipamento(dto)
+                    equipamento.remoteId?.let { api.atualizarEquipamento(it, dto) }
+                        ?: api.criarEquipamento(dto)
 
                 if (!resposta.isSuccessful) {
 
@@ -57,10 +92,27 @@ class SyncManager(
                         resposta.code() == 429 ||
                                 resposta.code() in 500..599
 
+                    android.util.Log.e(
+                        "SYNC",
+                        "Falha ao sincronizar equipamento: HTTP ${resposta.code()}."
+                    )
                     break
                 }
 
-                if (resposta.body() == null) {
+                val confirmado = resposta.body()
+                if (confirmado == null) {
+                    android.util.Log.e("SYNC", "Resposta vazia ao sincronizar equipamento.")
+                    falhaTemporaria = true
+                    break
+                }
+
+                if (confirmado.nome != equipamento.nome ||
+                    confirmado.patrimonio != equipamento.patrimonio ||
+                    confirmado.localizacao != equipamento.localizacao ||
+                    confirmado.observacoes != equipamento.observacoes
+                ) {
+                    android.util.Log.e("SYNC", "O servidor não confirmou os dados do equipamento.")
+                    falhaTemporaria = true
                     break
                 }
 
@@ -68,6 +120,7 @@ class SyncManager(
                     equipamentoDao.marcarSincronizado(
                         id = equipamento.id,
                         syncId = equipamento.syncId,
+                        remoteId = confirmado.id,
                         nome = equipamento.nome,
                         patrimonio = equipamento.patrimonio,
                         localizacao = equipamento.localizacao,
@@ -119,9 +172,24 @@ class SyncManager(
             falhaTemporaria = falhaTemporaria
         )
     }
-    suspend fun sincronizarManutencoes(): SyncResult {
+    suspend fun sincronizarManutencoes(): SyncResult =
+        sincronizarManutencoes(apenasExclusoesPendentes = false)
 
-        val manutencoes = manutencaoDao.listarPendentes()
+    suspend fun sincronizarExclusoesPendentes(): SyncResult =
+        sincronizacaoMutex.withLock {
+            sincronizarManutencoes(apenasExclusoesPendentes = true)
+        }
+
+    private suspend fun sincronizarManutencoes(
+        apenasExclusoesPendentes: Boolean
+    ): SyncResult {
+
+        val pendencias = manutencaoDao.listarPendentes()
+        val manutencoes = if (apenasExclusoesPendentes) {
+            pendencias.filter { it.syncStatus == "EXCLUSAO_PENDENTE" }
+        } else {
+            pendencias
+        }
 
         if (manutencoes.isEmpty()) {
             return SyncResult(
@@ -136,15 +204,51 @@ class SyncManager(
 
         for (manutencao in manutencoes) {
 
-            if (manutencao.fotoUri != null) {
+            if (manutencao.syncStatus == "EXCLUSAO_PENDENTE") {
+                try {
+                    val remoteId = manutencao.remoteId
+                    if (remoteId == null) {
+                        val removidos =
+                            manutencaoDao.confirmarExclusao(
+                                id = manutencao.id,
+                                syncId = manutencao.syncId
+                            )
+                        sincronizados += removidos
+                        continue
+                    }
 
-                android.util.Log.i(
-                    "SYNC",
-                    "Manutenção ${manutencao.id} aguardando " +
-                            "implementação do envio de fotografia."
-                )
+                    val resposta = api.excluirManutencao(remoteId)
+                    if (resposta.isSuccessful || resposta.code() == 404) {
+                        val removidos =
+                            manutencaoDao.confirmarExclusao(
+                                id = manutencao.id,
+                                syncId = manutencao.syncId
+                            )
+                        sincronizados += removidos
+                        continue
+                    }
 
-                continue
+                    falhaTemporaria =
+                        resposta.code() == 408 ||
+                                resposta.code() == 429 ||
+                                resposta.code() in 500..599
+                    android.util.Log.e(
+                        "SYNC",
+                        "Falha ao excluir manutenção ${manutencao.id} no servidor: " +
+                                "HTTP ${resposta.code()}."
+                    )
+                    break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IOException) {
+                    falhaTemporaria = true
+                    android.util.Log.w(
+                        "SYNC",
+                        "Falha temporária ao excluir manutenção.",
+                        e
+                    )
+                    break
+                }
             }
 
             val equipamento = equipamentoDao.buscarPorId(
@@ -152,7 +256,8 @@ class SyncManager(
             )
 
             if (equipamento == null ||
-                equipamento.syncStatus != "SINCRONIZADO"
+                equipamento.syncStatus != "SINCRONIZADO" ||
+                equipamento.remoteId == null
             ) {
                 // O equipamento precisa ser sincronizado primeiro.
                 continue
@@ -161,27 +266,53 @@ class SyncManager(
             try {
 
                 val dto = ManutencaoSyncDto(
-                    syncId = manutencao.syncId,
-                    equipamentoSyncId = equipamento.syncId,
+                    equipamentoId = equipamento.remoteId,
                     defeito = manutencao.defeito,
                     prioridade = manutencao.prioridade,
                     status = manutencao.status,
-                    fotoUri = null
+                    fotoUri = manutencao.fotoUri
                 )
 
-                val resposta =
-                    api.sincronizarManutencao(dto)
+                val resposta = manutencao.remoteId?.let { remoteId ->
+                    val edicao = api.atualizarManutencao(
+                        id = remoteId,
+                        manutencao = ManutencaoEdicaoDto(
+                            status = manutencao.status,
+                            fotoUri = manutencao.fotoUri
+                        )
+                    )
+                    if (edicao.isSuccessful) {
+                        api.atualizarPrioridadeManutencao(
+                            id = remoteId,
+                            prioridade = PrioridadeDto(manutencao.prioridade)
+                        )
+                    } else {
+                        edicao
+                    }
+                } ?: api.criarManutencao(dto)
 
                 if (!resposta.isSuccessful) {
 
                     falhaTemporaria =
-                        resposta.code() == 429 ||
+                        resposta.code() == 408 ||
+                                resposta.code() == 429 ||
                                 resposta.code() in 500..599
 
+                    android.util.Log.e(
+                        "SYNC",
+                        "Falha ao sincronizar manutenção ${manutencao.id}: " +
+                                "HTTP ${resposta.code()}."
+                    )
                     break
                 }
 
-                if (resposta.body() == null) {
+                val confirmado = resposta.body()
+                if (confirmado == null) {
+                    android.util.Log.e(
+                        "SYNC",
+                        "Resposta vazia ao sincronizar manutenção ${manutencao.id}."
+                    )
+                    falhaTemporaria = true
                     break
                 }
 
@@ -189,6 +320,7 @@ class SyncManager(
                     manutencaoDao.marcarSincronizado(
                         id = manutencao.id,
                         syncId = manutencao.syncId,
+                        remoteId = confirmado.id,
                         equipamentoId = manutencao.equipamentoId,
                         defeito = manutencao.defeito,
                         prioridade = manutencao.prioridade,
@@ -219,8 +351,12 @@ class SyncManager(
             }
         }
 
-        val pendentes =
+        val pendentes = if (apenasExclusoesPendentes) {
+            manutencaoDao.listarPendentes()
+                .count { it.syncStatus == "EXCLUSAO_PENDENTE" }
+        } else {
             manutencaoDao.listarPendentes().size
+        }
 
         val mensagem = when {
 
@@ -241,7 +377,7 @@ class SyncManager(
             falhaTemporaria = falhaTemporaria
         )
     }
-    suspend fun sincronizarTudo(): SyncCompletoResult {
+    suspend fun sincronizarTudo(): SyncCompletoResult = sincronizacaoMutex.withLock {
 
         // Primeiro sincroniza os equipamentos.
         val resultadoEquipamentos =
@@ -251,7 +387,7 @@ class SyncManager(
         val resultadoManutencoes =
             sincronizarManutencoes()
 
-        return SyncCompletoResult(
+        SyncCompletoResult(
             equipamentos = resultadoEquipamentos,
             manutencoes = resultadoManutencoes
         )

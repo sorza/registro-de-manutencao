@@ -51,5 +51,7 @@ data class ManutencaoEntity(
     @ColumnInfo(defaultValue = "'PENDENTE'")
     val syncStatus: String = "PENDENTE",
 
-    val ultimaSincronizacao: Long? = null
+    val ultimaSincronizacao: Long? = null,
+
+    val remoteId: Long? = null
 )

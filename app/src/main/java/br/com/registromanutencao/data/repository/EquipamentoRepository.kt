@@ -45,13 +45,11 @@ class EquipamentoRepository( private val equipamentoDao: EquipamentoDao) {
         }
 
         val atualizado = equipamentoDao.atualizar(
-            EquipamentoEntity(
-                id = id,
-                nome = nome.trim(),
-                patrimonio = patrimonio.trim(),
-                localizacao = localizacao.trim(),
-                observacoes = observacoes.trim()
-            )
+            id = id,
+            nome = nome.trim(),
+            patrimonio = patrimonio.trim(),
+            localizacao = localizacao.trim(),
+            observacoes = observacoes.trim()
         )
         check(atualizado > 0) {
             "O equipamento não foi encontrado."

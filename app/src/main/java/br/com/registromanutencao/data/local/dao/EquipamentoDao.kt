@@ -5,7 +5,6 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.OnConflictStrategy
 import androidx.room.Transaction
-import androidx.room.Update
 import br.com.registromanutencao.data.local.entity.EquipamentoEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -17,13 +16,33 @@ interface EquipamentoDao {
         equipamento: EquipamentoEntity
     )
 
-    @Update
+    @Query("""
+        UPDATE equipamentos
+        SET nome = :nome, patrimonio = :patrimonio,
+            localizacao = :localizacao, observacoes = :observacoes,
+            syncStatus = 'PENDENTE', ultimaSincronizacao = NULL
+        WHERE id = :id AND syncStatus != 'EXCLUSAO_PENDENTE'
+    """)
     suspend fun atualizar(
-        equipamento: EquipamentoEntity
+        id: Long,
+        nome: String,
+        patrimonio: String,
+        localizacao: String,
+        observacoes: String
     ): Int
 
-    @Query("DELETE FROM equipamentos WHERE id = :id")
-    suspend fun excluirPorId(id: Long): Int
+    @Query("""
+        UPDATE equipamentos SET syncStatus = 'EXCLUSAO_PENDENTE'
+        WHERE id = :id AND syncStatus != 'EXCLUSAO_PENDENTE'
+    """)
+    suspend fun marcarExclusaoPendente(id: Long): Int
+
+    @Query("""
+        DELETE FROM equipamentos
+        WHERE id = :id AND syncId = :syncId
+          AND syncStatus = 'EXCLUSAO_PENDENTE'
+    """)
+    suspend fun confirmarExclusao(id: Long, syncId: String): Int
 
     @Query("SELECT COUNT(*) FROM manutencoes WHERE equipamentoId = :equipamentoId")
     fun observarQuantidadeManutencoes(equipamentoId: Long): Flow<Int>
@@ -34,16 +53,16 @@ interface EquipamentoDao {
     @Transaction
     suspend fun excluirSeNaoVinculado(equipamentoId: Long): Boolean {
         if (contarManutencoes(equipamentoId) > 0) return false
-        return excluirPorId(equipamentoId) > 0
+        return marcarExclusaoPendente(equipamentoId) > 0
     }
 
-    @Query("SELECT * FROM equipamentos ORDER BY nome")
+    @Query("SELECT * FROM equipamentos WHERE syncStatus != 'EXCLUSAO_PENDENTE' ORDER BY nome")
     fun listarTodos(): Flow<List<EquipamentoEntity>>
 
     @Query(
         """
     SELECT * FROM equipamentos
-    WHERE syncStatus = 'PENDENTE'
+    WHERE syncStatus IN ('PENDENTE', 'EXCLUSAO_PENDENTE')
     ORDER BY id ASC
     """
     )
@@ -52,20 +71,32 @@ interface EquipamentoDao {
     @Query(
         """
     UPDATE equipamentos
-    SET syncStatus = 'SINCRONIZADO',
-        ultimaSincronizacao = :dataSincronizacao
+    SET remoteId = :remoteId,
+        syncStatus = CASE
+            WHEN syncStatus = 'EXCLUSAO_PENDENTE' THEN 'EXCLUSAO_PENDENTE'
+            WHEN nome = :nome
+             AND patrimonio = :patrimonio
+             AND localizacao = :localizacao
+             AND observacoes = :observacoes THEN 'SINCRONIZADO'
+            ELSE 'PENDENTE'
+        END,
+        ultimaSincronizacao = CASE
+            WHEN syncStatus = 'PENDENTE'
+             AND nome = :nome
+             AND patrimonio = :patrimonio
+             AND localizacao = :localizacao
+             AND observacoes = :observacoes THEN :dataSincronizacao
+            ELSE NULL
+        END
     WHERE id = :id
       AND syncId = :syncId
-      AND syncStatus = 'PENDENTE'
-      AND nome = :nome
-      AND patrimonio = :patrimonio
-      AND localizacao = :localizacao
-      AND observacoes = :observacoes
+      AND syncStatus IN ('PENDENTE', 'EXCLUSAO_PENDENTE')
     """
     )
     suspend fun marcarSincronizado(
         id: Long,
         syncId: String,
+        remoteId: Long,
         nome: String,
         patrimonio: String,
         localizacao: String,

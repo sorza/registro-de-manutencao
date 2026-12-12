@@ -51,9 +51,17 @@ class EquipamentoPersistenceTest {
         composeRule.setContent {
             if (exibirLista.value) {
                 val equipamentos by repository.equipamentos.collectAsState(initial = emptyList())
-                EquipamentosScreen(equipamentos = equipamentos, onNovoEquipamento = {})
+                EquipamentosScreen(
+                    equipamentos = equipamentos,
+                    onNovoEquipamento = {},
+                    onEditarEquipamento = {}
+                )
             }
         }
+
+        composeRule.onNodeWithText("Cadastrar equipamento").assertExists()
+        composeRule.onNodeWithText("Testar conexão com API").assertDoesNotExist()
+        composeRule.onNodeWithText("Sincronizar agora").assertDoesNotExist()
 
         runBlocking {
             repository.inserirEquipamento(" Compressor ", " 123 ", " Oficina ", " Revisado ")
