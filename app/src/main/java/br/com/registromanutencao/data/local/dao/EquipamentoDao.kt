@@ -44,11 +44,29 @@ interface EquipamentoDao {
     """)
     suspend fun confirmarExclusao(id: Long, syncId: String): Int
 
-    @Query("SELECT COUNT(*) FROM manutencoes WHERE equipamentoId = :equipamentoId")
-    fun observarQuantidadeManutencoes(equipamentoId: Long): Flow<Int>
+    @Query(
+        """
+    SELECT COUNT(*)
+    FROM manutencoes
+    WHERE equipamentoId = :equipamentoId
+      AND syncStatus != 'EXCLUSAO_PENDENTE'
+    """
+    )
+    fun observarQuantidadeManutencoes(
+        equipamentoId: Long
+    ): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM manutencoes WHERE equipamentoId = :equipamentoId")
-    suspend fun contarManutencoes(equipamentoId: Long): Int
+    @Query(
+        """
+    SELECT COUNT(*)
+    FROM manutencoes
+    WHERE equipamentoId = :equipamentoId
+      AND syncStatus != 'EXCLUSAO_PENDENTE'
+    """
+    )
+    suspend fun contarManutencoes(
+        equipamentoId: Long
+    ): Int
 
     @Transaction
     suspend fun excluirSeNaoVinculado(equipamentoId: Long): Boolean {

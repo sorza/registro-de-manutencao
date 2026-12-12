@@ -37,13 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import br.com.registromanutencao.domain.Manutencao
 import br.com.registromanutencao.domain.StatusManutencao
-import br.com.registromanutencao.ui.theme.CpsRed
+import br.com.registromanutencao.ui.theme.cor
+import br.com.registromanutencao.ui.theme.corDoConteudo
 import coil.compose.SubcomposeAsyncImage
 
 @Composable
@@ -197,10 +197,10 @@ fun EditarManutencaoScreen(
                     },
                     label = { Text(item.descricao) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = CpsRed,
-                        selectedLabelColor = Color.White,
-                        selectedLeadingIconColor = Color.White,
-                        selectedTrailingIconColor = Color.White
+                        selectedContainerColor = item.cor(),
+                        selectedLabelColor = item.corDoConteudo(),
+                        selectedLeadingIconColor = item.corDoConteudo(),
+                        selectedTrailingIconColor = item.corDoConteudo()
                     ),
                     enabled = !salvando
                 )

@@ -1,6 +1,7 @@
 package br.com.registromanutencao.ui.components
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,12 +27,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import br.com.registromanutencao.domain.Manutencao
-import br.com.registromanutencao.domain.StatusManutencao
-import br.com.registromanutencao.ui.theme.CpsRed
-import br.com.registromanutencao.ui.theme.CpsStatusCompleted
-import br.com.registromanutencao.ui.theme.CpsStatusInProgress
-import br.com.registromanutencao.ui.theme.CpsStatusOnYellow
-import br.com.registromanutencao.ui.theme.CpsStatusWaitingParts
+import br.com.registromanutencao.ui.theme.cor
+import br.com.registromanutencao.ui.theme.corDoConteudo
 import coil.compose.SubcomposeAsyncImage
 
 @Composable
@@ -38,26 +36,15 @@ fun ManutencaoCard(
     manutencao: Manutencao,
     onClick: () -> Unit
 ) {
-    val cardColor = when (manutencao.status) {
-        StatusManutencao.ABERTA -> CpsRed
-        StatusManutencao.EM_ANDAMENTO -> CpsStatusInProgress
-        StatusManutencao.AGUARDANDO_PECA -> CpsStatusWaitingParts
-        StatusManutencao.CONCLUIDA -> CpsStatusCompleted
-    }
-    val cardContentColor = if (manutencao.status == StatusManutencao.EM_ANDAMENTO) {
-        CpsStatusOnYellow
-    } else {
-        Color.White
-    }
+    val cardContentColor = MaterialTheme.colorScheme.onSurface
 
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(4.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = cardColor,
-            contentColor = cardContentColor
-        )
+        colors = CardDefaults.cardColors(contentColor = cardContentColor)
     ) {
 
         Row(
@@ -107,9 +94,23 @@ fun ManutencaoCard(
                     text = "Prioridade: ${manutencao.prioridade.descricao}"
                 )
 
-                Text(
-                    text = "Status: ${manutencao.status.descricao}"
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Status:")
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = manutencao.status.cor()
+                    ) {
+                        Text(
+                            text = manutencao.status.descricao,
+                            color = manutencao.status.corDoConteudo(),
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
         }
     }

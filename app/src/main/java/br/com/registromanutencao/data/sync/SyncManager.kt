@@ -12,6 +12,8 @@ import br.com.registromanutencao.data.remote.dto.ManutencaoEdicaoDto
 import br.com.registromanutencao.data.remote.dto.PrioridadeDto
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import br.com.registromanutencao.data.remote.dto.EquipamentoCriacaoSyncDto
+import br.com.registromanutencao.data.remote.dto.ManutencaoCriacaoSyncDto
 
 data class SyncResult(
     val sincronizados: Int,
@@ -82,9 +84,27 @@ class SyncManager(
                     observacoes = equipamento.observacoes
                 )
 
-                val resposta =
-                    equipamento.remoteId?.let { api.atualizarEquipamento(it, dto) }
-                        ?: api.criarEquipamento(dto)
+                val resposta = if (equipamento.remoteId != null) {
+
+                    // Equipamento existente: atualizar.
+                    api.atualizarEquipamento(
+                        equipamento.remoteId,
+                        dto
+                    )
+
+                } else {
+
+                    // Equipamento novo: criar usando UUID.
+                    api.criarEquipamentoSincronizado(
+                        EquipamentoCriacaoSyncDto(
+                            syncId = equipamento.syncId,
+                            nome = equipamento.nome,
+                            patrimonio = equipamento.patrimonio,
+                            localizacao = equipamento.localizacao,
+                            observacoes = equipamento.observacoes
+                        )
+                    )
+                }
 
                 if (!resposta.isSuccessful) {
 
@@ -273,7 +293,11 @@ class SyncManager(
                     fotoUri = manutencao.fotoUri
                 )
 
-                val resposta = manutencao.remoteId?.let { remoteId ->
+                val resposta = if (manutencao.remoteId != null) {
+
+                    // Manutenção existente: atualizar.
+                    val remoteId = manutencao.remoteId
+
                     val edicao = api.atualizarManutencao(
                         id = remoteId,
                         manutencao = ManutencaoEdicaoDto(
@@ -281,15 +305,34 @@ class SyncManager(
                             fotoUri = manutencao.fotoUri
                         )
                     )
+
                     if (edicao.isSuccessful) {
+
                         api.atualizarPrioridadeManutencao(
                             id = remoteId,
-                            prioridade = PrioridadeDto(manutencao.prioridade)
+                            prioridade = PrioridadeDto(
+                                manutencao.prioridade
+                            )
                         )
+
                     } else {
                         edicao
                     }
-                } ?: api.criarManutencao(dto)
+
+                } else {
+
+                    // Manutenção nova: criar usando UUID.
+                    api.criarManutencaoSincronizada(
+                        ManutencaoCriacaoSyncDto(
+                            syncId = manutencao.syncId,
+                            equipamentoSyncId = equipamento.syncId,
+                            defeito = manutencao.defeito,
+                            prioridade = manutencao.prioridade,
+                            status = manutencao.status,
+                            fotoUri = manutencao.fotoUri
+                        )
+                    )
+                }
 
                 if (!resposta.isSuccessful) {
 
@@ -377,21 +420,38 @@ class SyncManager(
             falhaTemporaria = falhaTemporaria
         )
     }
-    suspend fun sincronizarTudo(): SyncCompletoResult = sincronizacaoMutex.withLock {
+    suspend fun sincronizarTudo(): SyncCompletoResult =
+        sincronizacaoMutex.withLock {
 
-        // Primeiro sincroniza os equipamentos.
-        val resultadoEquipamentos =
-            sincronizarEquipamentos()
+            // 1. Exclui primeiro as manutenções pendentes.
+            val exclusoesManutencoes =
+                sincronizarManutencoes(
+                    apenasExclusoesPendentes = true
+                )
 
-        // Depois sincroniza as manutenções.
-        val resultadoManutencoes =
-            sincronizarManutencoes()
+            // 2. Sincroniza os equipamentos.
+            val resultadoEquipamentos =
+                sincronizarEquipamentos()
 
-        SyncCompletoResult(
-            equipamentos = resultadoEquipamentos,
-            manutencoes = resultadoManutencoes
-        )
-    }
+            // 3. Sincroniza as manutenções restantes.
+            val resultadoManutencoes =
+                sincronizarManutencoes(
+                    apenasExclusoesPendentes = false
+                )
+
+            SyncCompletoResult(
+                equipamentos = resultadoEquipamentos,
+                manutencoes = resultadoManutencoes.copy(
+                    sincronizados =
+                        exclusoesManutencoes.sincronizados +
+                                resultadoManutencoes.sincronizados,
+
+                    falhaTemporaria =
+                        exclusoesManutencoes.falhaTemporaria ||
+                                resultadoManutencoes.falhaTemporaria
+                )
+            )
+        }
 }
 
 data class SyncCompletoResult(

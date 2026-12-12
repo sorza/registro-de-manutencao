@@ -4,6 +4,8 @@ import br.com.registromanutencao.data.remote.dto.EquipamentoSyncDto
 import br.com.registromanutencao.data.remote.dto.ManutencaoEdicaoDto
 import br.com.registromanutencao.data.remote.dto.ManutencaoSyncDto
 import br.com.registromanutencao.data.remote.dto.PrioridadeDto
+import br.com.registromanutencao.data.remote.dto.EquipamentoCriacaoSyncDto
+import br.com.registromanutencao.data.remote.dto.ManutencaoCriacaoSyncDto
 
 import retrofit2.Response
 import retrofit2.http.Body
@@ -56,4 +58,14 @@ interface RegistroManutencaoApi {
     suspend fun excluirManutencao(
         @Path("id") id: Long
     ): Response<Unit>
+
+    @POST("sync/equipamentos")
+    suspend fun criarEquipamentoSincronizado(
+        @Body equipamento: EquipamentoCriacaoSyncDto
+    ): Response<EquipamentoRespostaDto>
+
+    @POST("sync/manutencoes")
+    suspend fun criarManutencaoSincronizada(
+        @Body manutencao: ManutencaoCriacaoSyncDto
+    ): Response<ManutencaoRespostaDto>
 }

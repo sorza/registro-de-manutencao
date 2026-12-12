@@ -131,4 +131,16 @@ interface ManutencaoDao {
         atualizadoEm: Long,
         dataSincronizacao: Long
     ): Int
+
+    @Query(
+        """
+    SELECT COUNT(*)
+    FROM manutencoes
+    WHERE equipamentoId = :equipamentoId
+      AND syncStatus != 'EXCLUSAO_PENDENTE'
+    """
+    )
+    suspend fun contarManutencoesAtivas(
+        equipamentoId: Long
+    ): Int
 }

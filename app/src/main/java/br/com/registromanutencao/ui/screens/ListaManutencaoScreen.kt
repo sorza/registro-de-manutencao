@@ -36,6 +36,8 @@ import br.com.registromanutencao.domain.StatusManutencao
 import br.com.registromanutencao.ui.components.EstadoVazio
 import br.com.registromanutencao.ui.components.ManutencaoCard
 import br.com.registromanutencao.ui.theme.CpsRed
+import br.com.registromanutencao.ui.theme.cor
+import br.com.registromanutencao.ui.theme.corDoConteudo
 
 @Composable
 fun ListaManutencaoScreen(
@@ -121,10 +123,10 @@ fun ListaManutencaoScreen(
                             onClick = { statusSelecionado = status },
                             label = { Text(status.descricao) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = CpsRed,
-                                selectedLabelColor = Color.White,
-                                selectedLeadingIconColor = Color.White,
-                                selectedTrailingIconColor = Color.White
+                                selectedContainerColor = status.cor(),
+                                selectedLabelColor = status.corDoConteudo(),
+                                selectedLeadingIconColor = status.corDoConteudo(),
+                                selectedTrailingIconColor = status.corDoConteudo()
                             ),
                             modifier = Modifier.semantics {
                                 contentDescription = "Filtrar por estado: ${status.descricao}"
