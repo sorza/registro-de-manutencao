@@ -15,6 +15,8 @@ import br.com.registromanutencao.domain.Prioridade
 import br.com.registromanutencao.domain.Manutencao
 import br.com.registromanutencao.domain.StatusManutencao
 import br.com.registromanutencao.data.sync.SyncScheduler
+import br.com.registromanutencao.notification.ManutencaoNotificationManager
+
 
 class ListaManutencaoViewModel(
     application: Application
@@ -62,25 +64,64 @@ class ListaManutencaoViewModel(
         onErro: (String) -> Unit
     ) {
         viewModelScope.launch {
-            manutencaoRepository.cadastrarManutencao(
-                equipamentoId = equipamentoId,
-                defeito = defeito,
-                prioridade = prioridade,
-                status = status,
-                fotoUri = fotoUri
-            )
-
-            // Cadastro confirmado no Room.
-            onSucesso()
-
-            // Agenda uma tentativa de sincronização.
             try {
-                SyncScheduler.agendar(getApplication())
+                // Salva a manutenção uma única vez no Room.
+                val manutencaoId =
+                    manutencaoRepository.cadastrarManutencao(
+                        equipamentoId = equipamentoId,
+                        defeito = defeito,
+                        prioridade = prioridade,
+                        status = status,
+                        fotoUri = fotoUri
+                    )
+
+                // Cadastro local confirmado.
+                onSucesso()
+
+                // Agenda a sincronização automática.
+                try {
+                    SyncScheduler.agendar(getApplication())
+                } catch (e: Exception) {
+                    android.util.Log.e(
+                        "SYNC",
+                        "Não foi possível agendar a sincronização.",
+                        e
+                    )
+                }
+
+                // Notifica somente novos cadastros críticos.
+                if (prioridade == Prioridade.CRITICA) {
+
+                    val equipamento =
+                        database.equipamentoDao()
+                            .buscarPorId(equipamentoId)
+
+                    if (equipamento != null) {
+                        try {
+                            ManutencaoNotificationManager
+                                .notificarManutencaoCritica(
+                                    context = getApplication(),
+                                    manutencaoId = manutencaoId,
+                                    equipamento = equipamento.nome,
+                                    defeito = defeito
+                                )
+                        } catch (e: Exception) {
+                            android.util.Log.e(
+                                "NOTIFICACAO",
+                                "Falha ao apresentar notificação.",
+                                e
+                            )
+                        }
+                    }
+                }
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+
             } catch (e: Exception) {
-                android.util.Log.e(
-                    "SYNC",
-                    "Não foi possível agendar a sincronização.",
-                    e
+                onErro(
+                    e.message
+                        ?: "Não foi possível cadastrar a manutenção."
                 )
             }
         }

@@ -40,6 +40,14 @@ import br.com.registromanutencao.data.local.entity.EquipamentoEntity
 import br.com.registromanutencao.domain.Prioridade
 import br.com.registromanutencao.domain.StatusManutencao
 import br.com.registromanutencao.ui.theme.CpsRed
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
+import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +73,100 @@ fun NovaManutencaoScreen(
     var salvando by rememberSaveable { mutableStateOf(false) }
     var mensagemErro by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+
+    // URI preparada para receber a fotografia.
+    var fotoPendenteUri by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
+
+    // Caminho do arquivo ainda não confirmado.
+    var arquivoPendente by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
+
+    val tirarFoto = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { sucesso ->
+
+        if (sucesso && fotoPendenteUri != null)
+        {
+
+            fotoUri = fotoPendenteUri
+            mensagemErro = null
+
+        } else
+        {
+
+            // Remove o arquivo incompleto ou cancelado.
+            arquivoPendente?.let { caminho ->
+                File(caminho).delete()
+            }
+
+            if (!sucesso) {
+                mensagemErro = "A captura da fotografia foi cancelada."
+            }
+        }
+
+        fotoPendenteUri = null
+        arquivoPendente = null
+    }
+
+    fun iniciarCaptura() {
+
+        try {
+
+            val pasta = File(
+                context.filesDir,
+                "fotos_manutencao"
+            )
+
+            if (!pasta.exists() && !pasta.mkdirs()) {
+                throw IllegalStateException(
+                    "Não foi possível criar a pasta de fotografias."
+                )
+            }
+
+            val arquivo = File(
+                pasta,
+                "foto_${UUID.randomUUID()}.jpg"
+            )
+
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                arquivo
+            )
+
+            fotoPendenteUri = uri.toString()
+            arquivoPendente = arquivo.absolutePath
+
+            tirarFoto.launch(uri)
+
+        } catch (e: Exception) {
+
+            arquivoPendente?.let { caminho ->
+                File(caminho).delete()
+            }
+
+            fotoPendenteUri = null
+            arquivoPendente = null
+
+            mensagemErro =
+                "Não foi possível abrir a câmera: " +
+                        (e.message ?: "Erro desconhecido.")
+        }
+    }
+
+
+    val solicitarNotificacao = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedida ->
+
+        android.util.Log.d(
+            "NOTIFICACAO",
+            "Permissão concedida: $concedida"
+        )
+    }
     val selecionarFoto = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -152,6 +254,15 @@ fun NovaManutencaoScreen(
 
         Text("Foto do equipamento (opcional)", style = MaterialTheme.typography.titleMedium)
         Button(
+            onClick = {
+                iniciarCaptura()
+            },
+            enabled = !salvando,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Tirar foto")
+        }
+        Button(
             onClick = { selecionarFoto.launch(arrayOf("image/*")) },
             enabled = !salvando
         ) {
@@ -175,7 +286,28 @@ fun NovaManutencaoScreen(
             Prioridade.entries.forEach { item ->
                 FilterChip(
                     selected = prioridade == item,
-                    onClick = { prioridade = item },
+                    onClick = {
+
+                        prioridade = item
+
+                        if (
+                            item == Prioridade.CRITICA &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        ) {
+
+                            val permissaoConcedida =
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+
+                            if (!permissaoConcedida) {
+                                solicitarNotificacao.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            }
+                        }
+                    },
                     label = { Text(item.descricao) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = CpsRed,
@@ -218,7 +350,11 @@ fun NovaManutencaoScreen(
             onClick = {
                 val equipamentoSelecionadoId = equipamentoSelecionado?.id
                 if (equipamentoSelecionadoId != null) {
-                    if (fotoUri != null) {
+                    if (
+                        fotoUri != null &&
+                        Uri.parse(fotoUri).authority !=
+                        "${context.packageName}.fileprovider"
+                    ) {
                         try {
                             context.contentResolver.takePersistableUriPermission(
                                 android.net.Uri.parse(fotoUri),
